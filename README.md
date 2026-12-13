@@ -36,7 +36,7 @@ Confere antes do git push se o frontmatter, os links de references/ e os workflo
 ## Estrutura da skill
 
 ```text
-github-skill-publisher/
+preparar-pushing-github/
 ├── SKILL.md
 ├── README.md
 ├── LICENSE
@@ -57,14 +57,14 @@ github-skill-publisher/
 - **Agente:** funciona em qualquer ambiente compatível com o padrão **Agent Skills**.
 - **Validação local e CI:** exige Python 3 para rodar `scripts/validate_skill_repo.py` localmente e GitHub Actions com `gh` CLI (já disponível no runner padrão) para gerar Releases com `.zip`.
 
-Baixe `github-skill-publisher.zip` na aba **Releases** e importe pela interface de skills, ou copie a pasta `github-skill-publisher/` para o diretório de skills do seu agente:
+Baixe `preparar-pushing-github.zip` na aba **Releases** e importe pela interface de skills, ou copie a pasta `preparar-pushing-github/` para o diretório de skills do seu agente:
 
 - **Chats e apps com suporte a Agent Skills (upload do `.zip`):** Claude (Claude.ai), Gemini (web e Chrome), ChatGPT (planos com Skills) e Grok Build
-- **Claude Code:** `~/.claude/skills/github-skill-publisher` ou `.claude/skills/github-skill-publisher`
-- **Google Antigravity, Codex, Grok Build, OpenCode, Roo Code e padrão aberto:** `.agents/skills/github-skill-publisher`
-- **Cursor:** `.cursor/skills/github-skill-publisher`
-- **GitHub Copilot e VS Code:** `.github/skills/github-skill-publisher`
-- **Gemini CLI:** `~/.gemini/skills/github-skill-publisher` ou `.gemini/skills/github-skill-publisher`
+- **Claude Code:** `~/.claude/skills/preparar-pushing-github` ou `.claude/skills/preparar-pushing-github`
+- **Google Antigravity, Codex, Grok Build, OpenCode, Roo Code e padrão aberto:** `.agents/skills/preparar-pushing-github`
+- **Cursor:** `.cursor/skills/preparar-pushing-github`
+- **GitHub Copilot e VS Code:** `.github/skills/preparar-pushing-github`
+- **Gemini CLI:** `~/.gemini/skills/preparar-pushing-github` ou `.gemini/skills/preparar-pushing-github`
 
 ## Licença
 
