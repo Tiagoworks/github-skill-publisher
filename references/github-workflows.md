@@ -1,10 +1,12 @@
 # Workflows do GitHub Actions para Agent Skills
 
+**Quando usar:** quando o repositório precisar configurar ou atualizar workflows de GitHub Actions para CI (`validate-skill.yml`/testes) ou Release em `.zip`.
+
 Ambos os workflows suportam repositório de skill única (`SKILL.md` na raiz) e multi-skill (`skills/<nome>/SKILL.md` ou `skills/<categoria>/<nome>/SKILL.md`).
 
 ## 1. `.github/workflows/validate-skill.yml`
 
-Resolve automaticamente o validador em `scripts/validate_skill_repo.py` ou `.github/scripts/validate_skill_repo.py`:
+Resolve automaticamente o validador em `scripts/validate_skill_repo.py` ou `.github/scripts/validate_skill_repo.py`.
 
 ```yaml
 name: Validate Skill
@@ -18,17 +20,22 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -46,7 +53,7 @@ jobs:
 
 ## 2. `.github/workflows/release-zip.yml`
 
-Empacota cada skill em `.zip` limpo (sem symlinks, arquivos de governança ou temporários) e cria ou atualiza a GitHub Release via `gh release` nativo do runner `ubuntu-latest`:
+Empacota cada skill em `.zip` limpo (sem symlinks, arquivos de governança ou temporários) e cria ou atualiza a GitHub Release via `gh release` nativo do runner `ubuntu-latest`.
 
 ```yaml
 name: Release Skill Zip
@@ -68,12 +75,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
@@ -191,6 +198,148 @@ jobs:
             if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
               prerelease_flag=(--prerelease)
             fi
-            gh release create "${GITHUB_REF_NAME}"               --title "${GITHUB_REF_NAME}"               --generate-notes               "${prerelease_flag[@]}"               -- "${zips[@]}"
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "${GITHUB_REF_NAME}" \
+              --generate-notes \
+              "${prerelease_flag[@]}" \
+              -- "${zips[@]}"
+          fi
+```
+
+## 3. Workflows para Apps, Sites e Software Comum (Perfil B)
+
+### `.github/workflows/ci.yml` (Node/TS com lint, typecheck, test e build)
+
+**Adaptação à stack detectada:** este modelo assume Node com `npm`; adapte o setup, o cache e os comandos quando o projeto usar `pnpm`, `yarn`, `bun`, Python (`pytest`/`ruff`), Go (`go test`), Rust (`cargo test`) ou HTML estático (validação leve sem build).
+
+```yaml
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint and typecheck
+        run: |
+          npm run lint --if-present
+          npm run typecheck --if-present
+
+      - name: Run tests and build
+        run: |
+          npm test --if-present
+          npm run build --if-present
+```
+
+### `.github/workflows/release-app.yml` (Tag SemVer -> Build + Release)
+
+**Alvos especiais e notas de release:** para plugin Obsidian, publique tags sem prefixo `v` (`1.0.0`) e anexe `main.js`, `manifest.json` e `styles.css` soltos na Release; para extensão Chrome/WebExtension, garanta `manifest.json` na raiz do `.zip`. Quando o repositório mantiver `CHANGELOG.md` atualizado, prefira passar as notas da versão com `--notes-file` em vez de `--generate-notes`.
+
+```yaml
+name: Release App
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install, test and build
+        run: |
+          npm ci
+          npm test --if-present
+          npm run build --if-present
+
+      - name: Package build artifact
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p release_assets
+          zip_path="release_assets/${REPO_NAME}-${TAG}.zip"
+          out_dir=""
+          for candidate in dist build out; do
+            if [ -d "$candidate" ]; then
+              out_dir="$candidate"
+              break
+            fi
+          done
+          if [ -n "$out_dir" ]; then
+            extra_files=()
+            for f in README.md LICENSE LICENSE.md LICENSE.txt; do
+              [ -f "$f" ] && extra_files+=("$f")
+            done
+            zip -r "$zip_path" "$out_dir" "${extra_files[@]}"
+          else
+            git archive --format=zip -o "release_assets/${REPO_NAME}-${TAG}.zip" HEAD
+          fi
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          shopt -s nullglob
+          zips=(release_assets/*.zip)
+          if [ ${#zips[@]} -eq 0 ]; then
+            echo "ERROR: no .zip assets generated in release_assets/" >&2
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${zips[@]}" --clobber
+          else
+            prerelease_flag=()
+            if [[ "$TAG" == *-* ]]; then
+              prerelease_flag=(--prerelease)
+            fi
+            gh release create "$TAG" --title "$TAG" --generate-notes "${prerelease_flag[@]}" -- "${zips[@]}"
           fi
 ```

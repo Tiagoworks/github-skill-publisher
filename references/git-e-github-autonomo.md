@@ -1,5 +1,7 @@
 # Git, GitHub CLI (`gh`) e GitHub MCP para Pushing Autônomo
 
+**Quando usar:** ao executar, automatizar ou diagnosticar pushing via `git`, `gh` CLI ou GitHub MCP (criação de repo, branch/PR, Release ou erros como `non-fast-forward`).
+
 Referência técnica direta para agentes com acesso a terminal/PC, conta autenticada (`gh` / SSH / PAT) ou **GitHub MCP** executarem qualquer tipo de pushing no GitHub sem ruído.
 
 ## 1. Regra de Autonomia e Segurança Antes de Subir
